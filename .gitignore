@@ -1,0 +1,10 @@
+/bin/
+*.exe
+*.test
+*.out
+.venv/
+
+__pycache__/
+*.py[cod]
+.venv/
+.env

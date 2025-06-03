@@ -1,0 +1,30 @@
+"""Bounded, read-only diagnostics over the supplied incident snapshot."""
+from datetime import timedelta
+from .models import timestamp
+
+
+class Diagnostics:
+    def __init__(self, incident):
+        self.incident = incident
+        self.calls = []
+
+    def query(self, kind, name=None, before_minutes=20, after_minutes=60):
+        start = timestamp(self.incident.started_at)
+        events = [e for e in self.incident.events
+                  if e.kind == kind and (name is None or e.name == name)
+                  and start - timedelta(minutes=before_minutes) <= timestamp(e.time)
+                  <= start + timedelta(minutes=after_minutes)]
+        self.calls.append({'tool': 'query', 'kind': kind, 'name': name,
+                           'before_minutes': before_minutes, 'after_minutes': after_minutes,
+                           'evidence_ids': [e.id for e in events]})
+        return events
+
+    def compare_metric(self, name, threshold):
+        rows = self.query('metric', name)
+        baseline = [e for e in rows if timestamp(e.time) < timestamp(self.incident.started_at)]
+        during = [e for e in rows if timestamp(e.time) >= timestamp(self.incident.started_at)]
+        hits = [e for e in during if e.value >= threshold]
+        self.calls.append({'tool': 'compare_metric', 'name': name,
+                           'threshold': threshold, 'baseline_ids': [e.id for e in baseline],
+                           'evidence_ids': [e.id for e in hits]})
+        return baseline, hits
