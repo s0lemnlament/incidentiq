@@ -1,0 +1,15 @@
+{
+  "title": "Checkout API error surge during upstream degradation",
+  "service": "checkout-gateway",
+  "started_at": "2026-07-27T14:00:00Z",
+  "events": [
+    {"id":"m1","time":"2026-07-27T13:50:00Z","service":"checkout-gateway","kind":"metric","name":"retry_rate","detail":"Baseline retry rate","value":0.01},
+    {"id":"m2","time":"2026-07-27T13:50:00Z","service":"checkout-gateway","kind":"metric","name":"error_rate","detail":"Baseline 5xx fraction","value":0.002},
+    {"id":"l1","time":"2026-07-27T14:00:02Z","service":"checkout-gateway","kind":"log","name":"upstream_timeout","detail":"GET inventory service exceeded 2s transport deadline","tags":["backend=inventory-b"]},
+    {"id":"a1","time":"2026-07-27T14:00:40Z","service":"checkout-gateway","kind":"alert","name":"5xx_burn_rate","detail":"Checkout 5xx fast-burn alert triggered"},
+    {"id":"m3","time":"2026-07-27T14:01:00Z","service":"checkout-gateway","kind":"metric","name":"retry_rate","detail":"Retries per incoming request","value":0.42},
+    {"id":"m4","time":"2026-07-27T14:01:00Z","service":"checkout-gateway","kind":"metric","name":"error_rate","detail":"5xx fraction over one minute","value":0.19},
+    {"id":"l2","time":"2026-07-27T14:01:15Z","service":"checkout-gateway","kind":"log","name":"breaker_open","detail":"Circuit opened for inventory-b after repeated transport failures"},
+    {"id":"m5","time":"2026-07-27T14:07:00Z","service":"checkout-gateway","kind":"metric","name":"error_rate","detail":"5xx fraction after unhealthy backend isolated","value":0.006}
+  ]
+}

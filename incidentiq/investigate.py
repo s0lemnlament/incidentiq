@@ -16,10 +16,10 @@ def investigate(incident):
     deploys = tools.query('deploy')
     logs = tools.query('log')
     alerts = tools.query('alert')
-    _, retry_spike = tools.compare_metric('retry_rate', .1)
-    _, cpu_spike = tools.compare_metric('cpu_utilization', .9)
-    _, pool_spike = tools.compare_metric('db_pool_utilization', .95)
-    _, error_spike = tools.compare_metric('error_rate', .05)
+    _, retry_spike, retry_normal = tools.compare_metric('retry_rate', .1)
+    _, cpu_spike, cpu_normal = tools.compare_metric('cpu_utilization', .9)
+    _, pool_spike, pool_normal = tools.compare_metric('db_pool_utilization', .95)
+    _, error_spike, _ = tools.compare_metric('error_rate', .05)
     start = timestamp(incident.started_at)
     recent_deploys = [e for e in deploys if timestamp(e.time) <= start and e.service == incident.service]
     deploy_failures = [e for e in logs if e.name in {'schema_mismatch', 'config_error'} and e.service == incident.service]
@@ -31,13 +31,13 @@ def investigate(incident):
         hypothesis('Recent rollout introduced a regression', recent_deploys + deploy_failures if recent_deploys and deploy_failures else [], [],
                    'Compare deployment configuration with the last known good version and stage a rollback.',
                    'Requires both a preceding rollout and explicit regression errors; temporal proximity alone is insufficient.'),
-        hypothesis('Upstream degradation triggered retry amplification', upstreams + retry_spike if upstreams and retry_spike else [], [],
+        hypothesis('Upstream degradation triggered retry amplification', upstreams + retry_spike if upstreams and retry_spike else [], retry_normal,
                    'Check the failing upstream and reduce retry amplification; inspect circuit-breaker recovery.',
                    'Requires timeout/breaker logs alongside elevated retry rate.'),
-        hypothesis('Database connection pool saturation', db_logs + pool_spike if db_logs and pool_spike else [], [],
+        hypothesis('Database connection pool saturation', db_logs + pool_spike if db_logs and pool_spike else [], pool_normal,
                    'Inspect connection acquisition latency and long-running transactions.',
                    'Requires connection acquisition errors alongside high pool utilization.'),
-        hypothesis('Resource saturation caused request backlog', cpu_logs + cpu_spike if cpu_logs and cpu_spike else [], [],
+        hypothesis('Resource saturation caused request backlog', cpu_logs + cpu_spike if cpu_logs and cpu_spike else [], cpu_normal,
                    'Inspect CPU throttling, queue depth and autoscaling limits.',
                    'Requires saturation logs alongside high observed CPU utilization.'),
     ]

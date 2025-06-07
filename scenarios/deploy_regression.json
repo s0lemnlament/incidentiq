@@ -1,0 +1,15 @@
+{
+  "title":"Payment verification errors after a deployment",
+  "service":"payments-api",
+  "started_at":"2026-09-10T09:05:00Z",
+  "events":[
+    {"id":"m1","time":"2026-09-10T08:55:00Z","service":"payments-api","kind":"metric","name":"error_rate","detail":"Baseline 5xx fraction","value":0.001},
+    {"id":"d1","time":"2026-09-10T09:03:00Z","service":"payments-api","kind":"deploy","name":"payments-2.14.0","detail":"Rolled out revision 2.14.0 to all pods"},
+    {"id":"l1","time":"2026-09-10T09:05:04Z","service":"payments-api","kind":"log","name":"schema_mismatch","detail":"Missing merchant_region field in verification request schema"},
+    {"id":"m2","time":"2026-09-10T09:06:00Z","service":"payments-api","kind":"metric","name":"error_rate","detail":"Verification 5xx fraction","value":0.27},
+    {"id":"a1","time":"2026-09-10T09:06:00Z","service":"payments-api","kind":"alert","name":"availability","detail":"Verification API availability dropped below SLO"},
+    {"id":"d2","time":"2026-09-10T09:10:00Z","service":"payments-api","kind":"deploy","name":"payments-2.13.4","detail":"Rolled back to 2.13.4"},
+    {"id":"l2","time":"2026-09-10T09:12:00Z","service":"payments-api","kind":"log","name":"rollback_recovered","detail":"Verification health checks green following rollback"},
+    {"id":"m3","time":"2026-09-10T09:13:00Z","service":"payments-api","kind":"metric","name":"error_rate","detail":"Verification 5xx fraction","value":0.003}
+  ]
+}

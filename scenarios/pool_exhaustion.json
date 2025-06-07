@@ -1,0 +1,12 @@
+{
+  "title":"Order writes delayed by database connection exhaustion",
+  "service":"orders-api",
+  "started_at":"2026-10-12T11:00:00Z",
+  "events":[
+    {"id":"m1","time":"2026-10-12T10:52:00Z","service":"orders-api","kind":"metric","name":"db_pool_utilization","value":0.38,"detail":"Baseline active connections over maximum"},
+    {"id":"m2","time":"2026-10-12T11:00:00Z","service":"orders-api","kind":"metric","name":"db_pool_utilization","value":1.0,"detail":"All 64 pooled connections checked out"},
+    {"id":"l1","time":"2026-10-12T11:00:07Z","service":"orders-api","kind":"log","name":"connection_pool_timeout","detail":"Order persistence timed out after 3s waiting for connection"},
+    {"id":"m3","time":"2026-10-12T11:01:00Z","service":"orders-api","kind":"metric","name":"error_rate","value":0.11,"detail":"Order write 5xx fraction"},
+    {"id":"a1","time":"2026-10-12T11:02:00Z","service":"orders-api","kind":"alert","name":"latency_slo","detail":"p99 order write latency exceeded 3 seconds"}
+  ]
+}

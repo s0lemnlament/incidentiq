@@ -12,6 +12,7 @@ class Diagnostics:
         start = timestamp(self.incident.started_at)
         events = [e for e in self.incident.events
                   if e.kind == kind and (name is None or e.name == name)
+                  and (e.service == self.incident.service or f"affected_service={self.incident.service}" in e.tags)
                   and start - timedelta(minutes=before_minutes) <= timestamp(e.time)
                   <= start + timedelta(minutes=after_minutes)]
         self.calls.append({'tool': 'query', 'kind': kind, 'name': name,
@@ -27,4 +28,5 @@ class Diagnostics:
         self.calls.append({'tool': 'compare_metric', 'name': name,
                            'threshold': threshold, 'baseline_ids': [e.id for e in baseline],
                            'evidence_ids': [e.id for e in hits]})
-        return baseline, hits
+        normal = during if during and not hits else []
+        return baseline, hits, normal
