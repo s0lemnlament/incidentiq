@@ -1,88 +1,103 @@
-# goproxy
+# IncidentIQ
 
-An L7 HTTP reverse proxy / load balancer written in Go, with health checking,
-per-backend circuit breaking, safe request retries, hot config reload and
-Prometheus metrics.
+When several alerts fire simultaneously, on-call engineers must reconstruct a timeline, correlate releases with failures, and distinguish plausible causes from confirmed facts. IncidentIQ prepares an evidence-linked investigation from logs, metrics, alarms and deployment records. It also suggests the next read-only diagnostic to perform.
 
-## Features
+## Run locally
 
-- **Load balancing strategies**: round-robin, smooth weighted round-robin
-  (nginx-style), least-connections.
-- **Active health checks**: periodic HTTP probes flip backends alive/dead
-  without needing a restart.
-- **Circuit breaker per backend**: closed → open → half-open, so a failing
-  upstream stops receiving traffic instead of being hammered with retries.
-- **Retry-safe transport**: retries only ever happen before any byte of the
-  response has reached the client. Request bodies up to 4 MiB are buffered
-  so POST/PUT requests can be safely replayed against a different backend.
-- **Hot reload**: `SIGHUP` reloads the backend list from disk without
-  dropping in-flight connections or restarting the process.
-- **Prometheus metrics** at `/metrics` on a separate port: request counts,
-  latency histograms, active connections, backend health, breaker state,
-  retry counts.
-- **Graceful shutdown** on `SIGINT`/`SIGTERM`.
+Python 3.9 or later is required. The offline workflow has no Python dependencies or API keys.
 
-## Quick start
-
-```bash
-cp config.example.yaml config.yaml
-# edit config.yaml with your backend URLs
-
-go build -o bin/goproxy ./cmd/goproxy
-./bin/goproxy -config config.yaml
+```sh
+python3 -m incidentiq.web
 ```
 
-Or with make:
+Open <http://127.0.0.1:8000>. Pick a scenario, review its evidence and download the report, or upload your own incident JSON. The UI runs locally and performs no network calls for analysis. Limit uploads to 2 MB.
 
-```bash
-make run
+For automation, run the CLI and redirect its structured JSON output:
+
+```sh
+python3 -m incidentiq.cli scenarios/upstream_failure.json > report.json
 ```
 
-Reload backends without restarting (Unix):
+Or launch the UI in a container:
 
-```bash
-kill -HUP $(pgrep goproxy)
+```sh
+docker build -t incidentiq .
+docker run --rm -p 127.0.0.1:8000:8000 incidentiq
 ```
+
+## Investigate a scenario
+
+The included data is synthetic and was designed to exercise three common incidents:
+
+| Scenario | Example evidence | Expected finding |
+| --- | --- | --- |
+| Upstream failure | Timeout log, breaker-open log, retry-rate spike | Upstream degradation and retry amplification |
+| Deployment regression | Rollout, schema mismatch, elevated errors, rollback | A plausible rollout regression with recovery logged |
+| Pool exhaustion | Connection acquisition timeout, full connection pool | Database pool saturation |
+
+For example, the upstream scenario contains a 42% retry rate and an explicit upstream timeout, identified by `m3` and `l1`. The supported hypothesis links directly to the source events. Missing evidence leaves other hypotheses unverified. Low observed metric samples can contradict a hypothesis.
+
+## Optional AI-assisted exploration
+
+The deterministic investigator tests known hypotheses. With explicit opt-in, an LLM proposes additional hypotheses and requests narrowly scoped diagnostic queries. It receives the incident snapshot, so only use data appropriate to share with the configured provider.
+
+```sh
+export OPENAI_API_KEY=...
+python3 -m incidentiq.cli scenarios/upstream_failure.json --ai
+```
+
+`OPENAI_MODEL` defaults to `gpt-4o-mini`. The LLM response must be structured JSON containing existing evidence IDs, a hypothesis and a read-only query on the snapshot. IncidentIQ validates the references, executes the queries locally and records matching evidence. AI observations remain reviewable hypotheses, and no remediation commands are executed. This mode requires provider access and was designed for further exploratory triage.
+
+## Input format
+
+```json
+{
+  "title": "Gateway availability incident",
+  "service": "checkout-gateway",
+  "started_at": "2026-07-27T14:00:00Z",
+  "events": [
+    {
+      "id": "m1",
+      "time": "2026-07-27T14:01:00Z",
+      "service": "checkout-gateway",
+      "kind": "metric",
+      "name": "error_rate",
+      "detail": "5xx fraction over one minute",
+      "value": 0.19
+    }
+  ]
+}
+```
+
+Event kinds are `log`, `metric`, `alert`, and `deploy`. All timestamps require timezones and event IDs must be unique. For a metric, supply a finite numeric value. The built-in rules expect normalized ratios (0–1) for `error_rate`, `retry_rate`, `cpu_utilization`, and `db_pool_utilization`. Events from a dependency may be scoped to the primary service using the tag `affected_service=checkout-gateway`. See the scenario files for matching log names. Import adapters can normalize vendor exports into this format.
 
 ## Architecture
 
+```text
+Incident JSON -> validated chronological events
+                    |                         |
+                    v                         v
+       read-only diagnostic queries       timeline
+                    |
+       hypothesis checks + evidence IDs
+                    |
+         optional AI query + trace
+                    |
+           structured postmortem
 ```
-cmd/goproxy/          entry point: config load, wiring, graceful shutdown
-internal/
-  backend/            Backend: URL, weight, atomic alive/conn-count state
-  balancer/            Balancer strategies (round-robin, weighted, least-conn)
-  breaker/             Per-backend circuit breaker state machine
-  healthcheck/         Active HTTP health prober
-  proxy/               ReverseProxy + retryTransport (selection, retry, breaker)
-  config/              YAML config loading
-  metrics/              Prometheus collectors
-```
 
-Request flow: `Proxy.ServeHTTP` delegates to a single `httputil.ReverseProxy`
-whose `Transport` is a custom `retryTransport`. On each `RoundTrip`, it asks
-the `Pool` for the next backend (via the configured balancer, skipping
-backends already tried this request), checks that backend's circuit
-breaker, and only calls the real `http.Transport` if allowed. Because
-`httputil.ReverseProxy` doesn't write anything to the client until
-`RoundTrip` returns, every retry in this loop is safe — nothing has been
-sent yet.
+The original Go reverse proxy remains available as a realistic test target. Its Prometheus collectors expose requests, backend health, breaker states and retry counts. See [proxy documentation](docs/proxy.md) for running it. The shipped snapshots represent normalized exports, rather than a live telemetry integration.
 
-## Testing
+## Test
 
-```bash
+```sh
+python3 -m unittest discover -s tests -v
 go test ./...
 ```
 
-Covers: balancer selection/fairness (including a concurrent-use check),
-the circuit breaker's full state machine, and end-to-end proxy behavior
-against real `httptest` backends — routing, retry-on-5xx, retry-on-transport-error,
-breaker trip + skip, and POST body replay across retries.
+## Limitations
 
-`-race` requires cgo (a C toolchain); CI runs it on Linux.
-
-## Config reference
-
-See [`config.example.yaml`](config.example.yaml) for all fields:
-listen/metrics addresses, balancing `strategy`, `max_retries`, per-backend
-`url`/`weight`, health check `path`/`interval`/`timeout`, and circuit
-breaker `failure_threshold`/`open_timeout`/`half_open_successes`.
+- The system evaluates a bounded incident snapshot; it does not connect to production systems or establish root cause conclusively.
+- It does not include live OpenTelemetry or Prometheus ingestion. Export and normalize telemetry before analysis.
+- Built-in thresholds are demonstration defaults; service SLOs and metric semantics should inform production thresholds.
+- The UI is a single-user local review tool without authentication. Model hypotheses need investigator review.

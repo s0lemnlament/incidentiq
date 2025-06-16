@@ -47,8 +47,13 @@ class Event:
         if raw['kind'] not in {'log', 'metric', 'alert', 'deploy'}:
             raise InputError(f'unknown event kind: {raw["kind"]}')
         value = raw.get('value')
-        if raw['kind'] == 'metric' and (type(value) not in (int, float) or not isfinite(value)):
-            raise InputError('metric events require a finite numeric value')
+        if raw['kind'] == 'metric':
+            try:
+                valid_metric = type(value) in (int, float) and isfinite(value)
+            except OverflowError:
+                valid_metric = False
+            if not valid_metric:
+                raise InputError('metric events require a finite numeric value')
         if raw['kind'] != 'metric' and value is not None:
             raise InputError('only metric events may have a value')
         tags = raw.get('tags', [])
