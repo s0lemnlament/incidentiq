@@ -1,7 +1,9 @@
+import io
 import json
+from unittest.mock import patch
 from pathlib import Path
 import unittest
-from incidentiq.ai import ModelError, validate_observations
+from incidentiq.ai import ModelError, draft, validate_observations
 from incidentiq.investigate import investigate
 from incidentiq.models import Incident, InputError
 
@@ -56,6 +58,20 @@ class InvestigationTests(unittest.TestCase):
         data['events'][0]['time'] = '2026-07-27T13:50:00'
         with self.assertRaisesRegex(InputError, 'timezone'):
             Incident.parse(data)
+
+    def test_model_query_is_executed_against_snapshot(self):
+        incident = Incident.load(SCENARIOS / 'upstream_failure.json')
+        report = investigate(incident)
+        content = {'observations': [{'hypothesis': 'Backend was unstable', 'evidence_ids': ['l1'],
+                                    'next_diagnostic': 'Inspect upstream timeout logs',
+                                    'query': {'kind': 'log', 'name': 'upstream_timeout'}}]}
+        response = {'choices': [{'message': {'content': json.dumps(content)}}]}
+        with patch.dict('os.environ', {'OPENAI_API_KEY': 'test-only'}):
+            with patch('urllib.request.urlopen', return_value=io.BytesIO(json.dumps(response).encode())):
+                result = draft(report, incident)
+        self.assertEqual(result['observations'][0]['diagnostic_evidence_ids'], ['l1'])
+        self.assertEqual(result['diagnostics'][0]['tool'], 'query')
+        self.assertEqual(result['observations'][0]['verification'], 'review required')
 
     def test_model_output_with_invented_reference_is_rejected(self):
         payload = [{'hypothesis': 'queue full', 'evidence_ids': ['invented'],

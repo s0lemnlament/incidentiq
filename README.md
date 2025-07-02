@@ -4,10 +4,11 @@ When several alerts fire simultaneously, on-call engineers must reconstruct a ti
 
 ## Run locally
 
-Python 3.9 or later is required. The offline workflow has no Python dependencies or API keys.
+Python 3.12 or later and [uv](https://docs.astral.sh/uv/) are required. The offline workflow uses FastAPI and does not require API keys.
 
 ```sh
-python3 -m incidentiq.web
+uv sync
+uv run uvicorn incidentiq.web:app
 ```
 
 Open <http://127.0.0.1:8000>. Pick a scenario, review its evidence and download the report, or upload your own incident JSON. The UI runs locally and performs no network calls for analysis. Limit uploads to 2 MB.
@@ -15,7 +16,7 @@ Open <http://127.0.0.1:8000>. Pick a scenario, review its evidence and download 
 For automation, run the CLI and redirect its structured JSON output:
 
 ```sh
-python3 -m incidentiq.cli scenarios/upstream_failure.json > report.json
+uv run python -m incidentiq.cli scenarios/upstream_failure.json > report.json
 ```
 
 Or launch the UI in a container:
@@ -43,7 +44,7 @@ The deterministic investigator tests known hypotheses. With explicit opt-in, an 
 
 ```sh
 export OPENAI_API_KEY=...
-python3 -m incidentiq.cli scenarios/upstream_failure.json --ai
+uv run python -m incidentiq.cli scenarios/upstream_failure.json --ai
 ```
 
 `OPENAI_MODEL` defaults to `gpt-4o-mini`. The LLM response must be structured JSON containing existing evidence IDs, a hypothesis and a read-only query on the snapshot. IncidentIQ validates the references, executes the queries locally and records matching evidence. AI observations remain reviewable hypotheses, and no remediation commands are executed. This mode requires provider access and was designed for further exploratory triage.
@@ -86,13 +87,12 @@ Incident JSON -> validated chronological events
            structured postmortem
 ```
 
-The original Go reverse proxy remains available as a realistic test target. Its Prometheus collectors expose requests, backend health, breaker states and retry counts. See [proxy documentation](docs/proxy.md) for running it. The shipped snapshots represent normalized exports, rather than a live telemetry integration.
+The upstream failure scenario is inspired by the predecessor repository, whose original reverse proxy source and telemetry collectors are preserved in `archive/original`. IncidentIQ accepts normalized telemetry exports from any source. The UI and API are built with FastAPI; interactive API documentation is available at `/docs`.
 
 ## Test
 
 ```sh
-python3 -m unittest discover -s tests -v
-go test ./...
+uv run python -m unittest discover -s tests -v
 ```
 
 ## Limitations

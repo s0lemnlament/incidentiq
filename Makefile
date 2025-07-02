@@ -1,10 +1,7 @@
-.PHONY: build test run
+.PHONY: run test
 
-build:
-	go build -o bin/goproxy ./cmd/goproxy
+run:
+	uv run uvicorn incidentiq.web:app
 
 test:
-	go test ./...
-
-run: build
-	./bin/goproxy -config config.yaml
+	uv run python -m unittest discover -s tests -v
