@@ -18,6 +18,8 @@ class ApiTests(unittest.TestCase):
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)
         self.assertIn('IncidentIQ', response.text)
+        self.assertEqual(self.client.get('/static/app.js').status_code, 200)
+        self.assertEqual(self.client.get('/static/app.css').status_code, 200)
         self.assertEqual(len(self.client.get('/api/scenarios').json()), 3)
         report = self.client.get('/api/scenarios/upstream_failure').json()
         self.assertEqual(report['hypotheses'][1]['status'], 'supported')

@@ -5,6 +5,7 @@ from typing import Optional
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .investigate import investigate
@@ -14,6 +15,7 @@ SCENARIOS = Path(__file__).resolve().parents[1] / 'scenarios'
 STATIC = Path(__file__).resolve().parent / 'static'
 MAX_UPLOAD = 2_000_000
 app = FastAPI(title='IncidentIQ', description='Read-only investigation of incident telemetry snapshots', version='0.1.0')
+app.mount('/static', StaticFiles(directory=STATIC), name='static')
 
 
 class EventPayload(BaseModel):
