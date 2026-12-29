@@ -54,6 +54,8 @@ class Event:
                 valid_metric = False
             if not valid_metric:
                 raise InputError('metric events require a finite numeric value')
+            if raw['name'] in {'error_rate', 'retry_rate', 'cpu_utilization', 'db_pool_utilization'} and not 0 <= value <= 1:
+                raise InputError('ratio metrics must be between zero and one')
         if raw['kind'] != 'metric' and value is not None:
             raise InputError('only metric events may have a value')
         tags = raw.get('tags', [])
