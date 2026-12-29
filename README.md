@@ -87,7 +87,7 @@ Incident JSON -> validated chronological events
            structured postmortem
 ```
 
-The upstream failure scenario is inspired by the predecessor repository, whose original reverse proxy source and telemetry collectors are preserved in `archive/original`. IncidentIQ accepts normalized telemetry exports from any source. The UI and API are built with FastAPI; interactive API documentation is available at `/docs`.
+IncidentIQ accepts normalized telemetry exports from any source. The UI and API are built with FastAPI; interactive API documentation is available at `/docs`.
 
 ## Test
 
