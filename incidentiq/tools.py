@@ -1,6 +1,6 @@
 """Bounded, read-only diagnostics over the supplied incident snapshot."""
 from datetime import timedelta
-from .models import timestamp
+from .models import InputError, timestamp
 
 
 class Diagnostics:
@@ -9,12 +9,18 @@ class Diagnostics:
         self.calls = []
 
     def query(self, kind, name=None, before_minutes=20, after_minutes=60):
+        if kind not in ('log', 'metric', 'deploy', 'alert'):
+            raise InputError('unknown diagnostic event kind')
+        if any(type(minutes) is not int or not 0 <= minutes <= 1440
+               for minutes in (before_minutes, after_minutes)):
+            raise InputError('diagnostic windows must be between zero and 1440 minutes')
         start = timestamp(self.incident.started_at)
+        lower = start - timedelta(minutes=before_minutes)
+        upper = start + timedelta(minutes=after_minutes)
         events = [e for e in self.incident.events
                   if e.kind == kind and (name is None or e.name == name)
                   and (e.service == self.incident.service or f"affected_service={self.incident.service}" in e.tags)
-                  and start - timedelta(minutes=before_minutes) <= timestamp(e.time)
-                  <= start + timedelta(minutes=after_minutes)]
+                  and lower <= timestamp(e.time) <= upper]
         self.calls.append({'tool': 'query', 'kind': kind, 'name': name,
                            'before_minutes': before_minutes, 'after_minutes': after_minutes,
                            'evidence_ids': [e.id for e in events]})
