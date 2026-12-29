@@ -10,6 +10,18 @@ class InputError(ValueError):
     pass
 
 
+def parse_snapshot_json(content):
+    def unique_fields(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise InputError(f'duplicate JSON field: {key}')
+            result[key] = value
+        return result
+
+    return json.loads(content, object_pairs_hook=unique_fields)
+
+
 def timestamp(value):
     if not isinstance(value, str):
         raise InputError('timestamp must be an ISO 8601 string')
@@ -94,6 +106,6 @@ class Incident:
     @classmethod
     def load(cls, path):
         try:
-            return cls.parse(json.loads(Path(path).read_text()))
+            return cls.parse(parse_snapshot_json(Path(path).read_text()))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise InputError(f'could not read incident: {exc}') from exc

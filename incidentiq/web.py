@@ -1,5 +1,4 @@
 """Local FastAPI review UI and evidence-linked investigation API."""
-import json
 from pathlib import Path
 from typing import Optional
 
@@ -9,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .investigate import investigate
-from .models import Incident, InputError
+from .models import Incident, InputError, parse_snapshot_json
 
 SCENARIOS = Path(__file__).resolve().parents[1] / 'scenarios'
 STATIC = Path(__file__).resolve().parent / 'static'
@@ -72,7 +71,7 @@ async def analyze(request: Request):
             return JSONResponse(status_code=413, content={'error': 'Upload must be smaller than 2 MB'})
         body.extend(chunk)
     try:
-        payload = json.loads(body)
+        payload = parse_snapshot_json(body)
         incident = Incident.parse(payload)
     except (InputError, ValueError, UnicodeError) as exc:
         return JSONResponse(status_code=400, content={'error': str(exc)})
