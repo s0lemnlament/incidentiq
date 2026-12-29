@@ -73,6 +73,9 @@ class Incident:
     def parse(cls, raw):
         if not isinstance(raw, dict):
             raise InputError('incident must be an object')
+        allowed = {'title', 'service', 'started_at', 'events'}
+        if set(raw) - allowed:
+            raise InputError(f'unknown incident fields: {sorted(set(raw) - allowed)}')
         for field in ('title', 'service', 'started_at'):
             if not isinstance(raw.get(field), str) or not raw[field].strip():
                 raise InputError(f'{field} must be a non-empty string')
