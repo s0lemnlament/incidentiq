@@ -22,7 +22,11 @@ def investigate(incident):
     _, error_spike, _ = tools.compare_metric('error_rate', .05)
     start = timestamp(incident.started_at)
     recent_deploys = [e for e in deploys if timestamp(e.time) <= start and e.service == incident.service]
-    deploy_failures = [e for e in logs if e.name in {'schema_mismatch', 'config_error'} and e.service == incident.service]
+    deploy_failures = [
+        e for e in logs
+        if e.name in {'schema_mismatch', 'config_error'} and e.service == incident.service
+        and any(timestamp(deploy.time) <= timestamp(e.time) for deploy in recent_deploys)
+    ]
     upstreams = [e for e in logs if e.name in {'upstream_timeout', 'breaker_open'}]
     db_logs = [e for e in logs if e.name in {'connection_pool_timeout', 'db_connection_rejected'}]
     cpu_logs = [e for e in logs if e.name in {'cpu_throttled', 'queue_saturated'}]
