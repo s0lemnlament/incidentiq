@@ -37,3 +37,9 @@ class ApiTests(unittest.TestCase):
         doc = self.client.get('/openapi.json').json()
         schema = doc['paths']['/api/investigate']['post']['requestBody']['content']['application/json']['schema']
         self.assertIn('id', schema['properties']['events']['items']['properties'])
+
+
+def test_duplicate_json_keys_are_rejected(self):
+    response = self.client.post('/api/investigate', content=b'{"title":"one","title":"two"}')
+    self.assertEqual(response.status_code, 400)
+    self.assertIn('duplicate JSON field', response.json()['error'])
