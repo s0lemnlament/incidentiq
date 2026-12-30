@@ -30,7 +30,8 @@ def investigate(incident):
     upstreams = [e for e in logs if e.name in {'upstream_timeout', 'breaker_open'}]
     db_logs = [e for e in logs if e.name in {'connection_pool_timeout', 'db_connection_rejected'}]
     cpu_logs = [e for e in logs if e.name in {'cpu_throttled', 'queue_saturated'}]
-    restored = [e for e in logs if e.name == 'rollback_recovered']
+    restored = [e for e in logs if e.name == 'rollback_recovered'
+                and e.service == incident.service and timestamp(e.time) >= start]
     hypotheses = [
         hypothesis('Recent rollout introduced a regression', recent_deploys + deploy_failures if recent_deploys and deploy_failures else [], [],
                    'Compare deployment configuration with the last known good version and stage a rollback.',
