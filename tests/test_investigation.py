@@ -5,7 +5,8 @@ from pathlib import Path
 import unittest
 from incidentiq.ai import ModelError, draft, validate_observations
 from incidentiq.investigate import investigate
-from incidentiq.models import Incident, InputError
+from incidentiq.models import Incident, InputError, parse_snapshot_json
+from incidentiq.tools import Diagnostics
 
 SCENARIOS = Path(__file__).resolve().parents[1] / 'scenarios'
 
@@ -58,6 +59,27 @@ class InvestigationTests(unittest.TestCase):
         data['events'][0]['time'] = '2026-07-27T13:50:00'
         with self.assertRaisesRegex(InputError, 'timezone'):
             Incident.parse(data)
+
+    def test_unrecognized_fields_and_out_of_range_ratios(self):
+        data = json.loads((SCENARIOS / 'upstream_failure.json').read_text())
+        data['unexpected'] = True
+        with self.assertRaisesRegex(InputError, 'unknown incident fields'):
+            Incident.parse(data)
+        del data['unexpected']
+        next(event for event in data['events'] if event['name'] == 'retry_rate')['value'] = 1.5
+        with self.assertRaisesRegex(InputError, 'ratio metrics'):
+            Incident.parse(data)
+        with self.assertRaisesRegex(InputError, 'duplicate JSON field'):
+            parse_snapshot_json('{"title":"one","title":"two"}')
+
+    def test_diagnostic_window_rejects_negative_and_excessive_values(self):
+        diagnostics = Diagnostics(Incident.load(SCENARIOS / 'upstream_failure.json'))
+        for value in (-1, 1441, 1.5):
+            with self.assertRaisesRegex(InputError, 'diagnostic windows'):
+                diagnostics.query('log', before_minutes=value)
+        with self.assertRaisesRegex(InputError, 'event kind'):
+            diagnostics.query('unknown')
+        self.assertEqual(diagnostics.calls, [])
 
     def test_model_query_is_executed_against_snapshot(self):
         incident = Incident.load(SCENARIOS / 'upstream_failure.json')
