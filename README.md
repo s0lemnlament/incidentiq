@@ -19,6 +19,12 @@ For automation, run the CLI and redirect its structured JSON output:
 uv run python -m incidentiq.cli scenarios/upstream_failure.json > report.json
 ```
 
+To generate a plain-text handoff with hypotheses, evidence identifiers and next diagnostics, use:
+
+```sh
+uv run python -m incidentiq.cli scenarios/upstream_failure.json --format text > handoff.txt
+```
+
 Or launch the UI in a container:
 
 ```sh
