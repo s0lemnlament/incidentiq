@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -75,4 +76,4 @@ async def analyze(request: Request):
         incident = Incident.parse(payload)
     except (InputError, ValueError, UnicodeError) as exc:
         return JSONResponse(status_code=400, content={'error': str(exc)})
-    return investigate(incident)
+    return await run_in_threadpool(investigate, incident)
