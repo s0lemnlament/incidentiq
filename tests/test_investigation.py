@@ -81,6 +81,22 @@ class InvestigationTests(unittest.TestCase):
             diagnostics.query('unknown')
         self.assertEqual(diagnostics.calls, [])
 
+    def test_deploy_errors_before_release_do_not_support_regression(self):
+        data = json.loads((SCENARIOS / 'deploy_regression.json').read_text())
+        for event in data['events']:
+            if event['kind'] == 'log' and event['name'] in ('schema_mismatch', 'config_error'):
+                event['time'] = '2026-07-27T13:40:00Z'
+        report = investigate(Incident.parse(data))
+        self.assertNotEqual(report['hypotheses'][0]['status'], 'supported')
+
+    def test_preincident_recovery_is_not_incident_recovery(self):
+        data = json.loads((SCENARIOS / 'deploy_regression.json').read_text())
+        for event in data['events']:
+            if event['name'] == 'rollback_recovered':
+                event['time'] = '2026-07-27T13:40:00Z'
+        report = investigate(Incident.parse(data))
+        self.assertFalse(report['recovery']['evidence_ids'])
+
     def test_model_query_is_executed_against_snapshot(self):
         incident = Incident.load(SCENARIOS / 'upstream_failure.json')
         report = investigate(incident)
