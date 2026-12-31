@@ -85,7 +85,7 @@ class InvestigationTests(unittest.TestCase):
         data = json.loads((SCENARIOS / 'deploy_regression.json').read_text())
         for event in data['events']:
             if event['kind'] == 'log' and event['name'] in ('schema_mismatch', 'config_error'):
-                event['time'] = '2026-07-27T13:40:00Z'
+                event['time'] = '2026-09-10T09:01:00Z'
         report = investigate(Incident.parse(data))
         self.assertNotEqual(report['hypotheses'][0]['status'], 'supported')
 
@@ -93,7 +93,7 @@ class InvestigationTests(unittest.TestCase):
         data = json.loads((SCENARIOS / 'deploy_regression.json').read_text())
         for event in data['events']:
             if event['name'] == 'rollback_recovered':
-                event['time'] = '2026-07-27T13:40:00Z'
+                event['time'] = '2026-09-10T09:04:00Z'
         report = investigate(Incident.parse(data))
         self.assertFalse(report['recovery']['evidence_ids'])
 
